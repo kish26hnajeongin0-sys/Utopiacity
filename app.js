@@ -4,24 +4,24 @@ const TF_URL = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min
 const MN_URL = 'https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js';
 const EXTRACTOR = 'mobilenet-v2-alpha1-l2-square-v1';
 const CLASSES = 4, EPOCHS = 50, MAX_SAMPLES = 100, HIDDEN_UNITS = 32;
-const LOCAL_KEY = 'wayin-model-v2';
+const LOCAL_KEY = 'wayin-model-v3';
 const DATA_DB = 'wayin-lab-v3';
+// If you export wayin-model.json and upload it next to index.html on GitHub, visitors load it automatically!
+const PUBLISHED_MODEL_URL = './wayin-model.json';
 
 let labDB = null, saveQueue = Promise.resolve();
 const $ = id => document.getElementById(id);
 const video = $('video'), canvas = $('overlay'), ctx = canvas.getContext('2d');
 
-// Default Class Names
 const names = ['정문 (중앙 현관)', '후문 (운동장 측)', '서측 출입구 (행정동)', '동측 출입구 (강당·체육관)'];
 const data = Array.from({ length: CLASSES }, () => []);
 
-// Default Campus Map Coordinates & Wayfinding Routes (Customizable in Lab)
 let mapConfig = {
   entrances: [
-    { x: 300, y: 275 }, // Class 0: 정문
-    { x: 300, y: 45 },  // Class 1: 후문
-    { x: 85,  y: 165 }, // Class 2: 서측
-    { x: 515, y: 165 }  // Class 3: 동측
+    { x: 300, y: 275 },
+    { x: 300, y: 45 },
+    { x: 85,  y: 165 },
+    { x: 515, y: 165 }
   ],
   destinations: {
     office:  { name: '행정실 / 교무실 (본관 1층)', x: 210, y: 185, ud: '경사로 및 엘리베이터 이용 가능 (무장애 동선)' },
@@ -30,92 +30,80 @@ let mapConfig = {
   },
   routes: {
     0: {
-      office:  ['정문 중앙 현관으로 진입합니다.', '로비 안내데스크 좌측 복도를 따라 20m 직진하면 본관 1층 행정실이 있습니다.'],
-      meeting: ['정문 중앙 현관 진입 후 정면 중앙 엘리베이터(또는 계단)를 이용해 2층으로 이동합니다.', '2층 내린 후 우측 방문객 상담실로 입장하세요.'],
-      event:   ['정문 진입 후 우측 연결 복도(필로티 통로)를 따라 동관 방향으로 이동합니다.', '동관 1층 안내 표지판을 따라 강당·체육관으로 진입하세요.']
+      office:  ['이 문(정문 중앙 현관)으로 들어가세요.', '로비 안내데스크 왼쪽 복도를 따라 20m 직진하면 본관 1층 행정실이 나옵니다.'],
+      meeting: ['이 문(정문 중앙 현관)으로 들어간 뒤 정면 엘리베이터(또는 계단)를 타고 2층으로 올라가세요.', '2층에서 내린 후 오른쪽 복도 끝 방문객 상담실로 들어가시면 됩니다.'],
+      event:   ['이 문(정문)으로 들어간 뒤 오른쪽 연결 통로(필로티 복도)를 따라 동관 건물로 이동하세요.', '동관 1층 안내 표지판을 따라가면 강당·체육관 입구가 나옵니다.']
     },
     1: {
-      office:  ['후문(운동장 측) 진입 후 중앙 중정을 가로질러 본관 건물로 들어옵니다.', '1층 중앙 로비 우측에 행정실이 위치해 있습니다.'],
-      meeting: ['후문 진입 후 본관 후면 출입구를 통해 2층으로 올라갑니다.', '중앙 복도 안내 사인을 따라 방문객 상담실로 이동하세요.'],
-      event:   ['후문 진입 후 좌측(동쪽) 보행로를 따라 이동하면 동관 체육관 입구와 바로 연결됩니다.']
+      office:  ['이 문(후문)으로 들어가 중앙 중정을 가로질러 본관 건물로 진입하세요.', '본관 1층 중앙 로비 오른쪽에 행정실이 있습니다.'],
+      meeting: ['이 문(후문)으로 들어가 본관 후면 계단 또는 엘리베이터를 이용해 2층으로 올라가세요.', '2층 중앙 복도 표지판을 따라 방문객 상담실로 이동하세요.'],
+      event:   ['이 문(후문)으로 들어간 뒤 왼쪽(동쪽) 보행로를 따라 직진하면 동관 강당·체육관 입구와 바로 연결됩니다.']
     },
     2: {
-      office:  ['서측 출입구(행정동)로 들어오면 바로 우측에 행정실 및 교무실이 위치해 있습니다.'],
-      meeting: ['서측 출입구 진입 후 좌측 계단 또는 중앙 엘리베이터로 2층에 올라갑니다.', '본관 2층 중앙 복도 방면 방문객 상담실로 이동하세요.'],
-      event:   ['서측 출입구 진입 후 1층 메인 복도를 따라 동쪽 끝까지 직진합니다.', '연결 통로를 건너 동관 강당·체육관으로 이동하세요.']
+      office:  ['이 문(서측 출입구)으로 들어가자마자 바로 오른쪽에 행정실 및 교무실이 위치해 있습니다.'],
+      meeting: ['이 문(서측 출입구)으로 들어간 뒤 왼쪽 계단 또는 중앙 엘리베이터로 2층에 올라가세요.', '2층 중앙 복도 방면으로 이동하면 방문객 상담실이 있습니다.'],
+      event:   ['이 문(서측 출입구)으로 들어가 1층 메인 복도를 따라 동쪽 끝까지 직진하세요.', '건물 연결 통로를 건너면 바로 동관 강당·체육관입니다.']
     },
     3: {
-      office:  ['동측 출입구 진입 후 연결 통로를 지나 본관 1층 중앙 로비 방면으로 직진합니다.', '로비 좌측에 행정실이 있습니다.'],
-      meeting: ['동측 출입구에서 본관 방향으로 이동한 뒤 중앙 엘리베이터로 2층에 올라갑니다.', '2층 우측 방문객 상담실을 이용하세요.'],
-      event:   ['동측 출입구로 진입하면 바로 강당 및 체육관 로비와 연결됩니다.']
+      office:  ['이 문(동측 출입구)으로 들어가 연결 통로를 지나 본관 1층 중앙 로비까지 직진하세요.', '중앙 로비 왼쪽에 행정실이 위치해 있습니다.'],
+      meeting: ['이 문(동측 출입구)에서 연결 통로를 통해 본관으로 이동한 뒤, 중앙 엘리베이터로 2층에 올라가세요.', '2층 오른쪽 복도에 방문객 상담실이 있습니다.'],
+      event:   ['이 문(동측 출입구)으로 들어가면 바로 강당 및 체육관 로비와 연결됩니다.']
     }
   }
 };
 
-// Multilingual Dictionary (Universal Design)
+let selectedDest = 'office';
+let lastConfidence = null;
+
+// Multilingual Dictionary
 const I18N = {
   ko: {
-    hero_eye: 'MACHINE LEARNING × WAYFINDING DESIGN',
-    hero_title: '공간을 이해하고, 길을 찾다.',
-    hero_desc: '사진으로 학교 출입구를 분류하는 지도 학습 AI와 캠퍼스 웨이파인딩(Wayfinding) 지도를 연결한 학생 주도 건축·인공지능 프로젝트입니다.',
-    tab_lab: '01 머신러닝 학습 실험실',
-    tab_visitor: '02 방문객 동선 안내',
-    sec1_title: '출입구 이미지 입력',
-    sec1_desc: '카메라로 촬영하거나 기기에서 출입구 사진을 업로드하세요.',
-    empty_cam: '카메라를 켜거나 사진을 선택해 주세요',
+    hero_eye: 'MACHINE LEARNING × WAYFINDING',
+    hero_title: '눈앞의 출입구를 찍으면, 목적지까지 가는 길을 알려줍니다.',
+    hero_desc: '학습된 AI가 사용자가 서 있는 출입구를 판별하고, 그 문으로 들어갔을 때 원하는 시설까지 어떻게 이동해야 하는지 지도와 단계별 동선으로 안내합니다.',
+    tab_visitor: '01 방문객 길찾기 (출입구 촬영 → 동선 안내)',
+    tab_lab: '02 관리자 · AI 학습 및 경로 설정',
+    sec1_title: '앞에 서 있는 출입구(문) 촬영하기',
+    sec1_desc: '카메라로 눈앞의 문을 비추거나 사진을 선택하면 AI가 즉시 어느 출입구인지 판별합니다.',
+    empty_cam: '카메라를 켜서 출입구를 비추거나 사진을 선택하세요',
     btn_cam_on: '카메라 켜기',
+    btn_snap: '📸 이 문 찍어서 길찾기',
+    btn_photo: '사진 파일 선택',
     btn_cam_off: '카메라 끄기',
-    btn_photo: '사진 업로드',
-    vis_cls_title: 'AI 현재 위치 인식',
-    vis_cls_desc: '출입구 사진을 입력하면 학습된 AI가 현재 위치를 추정합니다.',
-    btn_predict: '현재 사진으로 위치 인식',
-    btn_live: '실시간 카메라 인식',
-    vis_map_title: '캠퍼스 웨이파인딩 지도 및 동선 안내',
-    vis_map_desc: 'AI가 인식한 현재 위치에서 목적지까지의 최적 동선을 지도 위에 표시합니다.',
-    lbl_curr: '현재 출입구 위치',
-    lbl_dest: '방문 목적지'
+    vis_step2_title: '어디로 가고 싶으신가요? (목적지 선택)',
+    vis_step2_desc: '방문하려는 곳을 선택하면, 인식된 출입구에서 들어갔을 때의 이동 경로가 바로 나옵니다.'
   },
   en: {
-    hero_eye: 'MACHINE LEARNING × WAYFINDING DESIGN',
-    hero_title: 'Understand Space, Find Your Way.',
-    hero_desc: 'A student-led architecture & AI project connecting supervised entrance image classification with an interactive campus wayfinding map.',
-    tab_lab: '01 ML Training Lab',
-    tab_visitor: '02 Visitor Wayfinding',
-    sec1_title: 'Entrance Image Input',
-    sec1_desc: 'Capture with camera or upload a photo of the building entrance.',
-    empty_cam: 'Turn on camera or upload an image',
+    hero_eye: 'MACHINE LEARNING × WAYFINDING',
+    hero_title: 'Snap the entrance in front of you to get directions.',
+    hero_desc: 'Trained AI identifies which entrance you are standing at and shows step-by-step directions and a map to your destination once you enter.',
+    tab_visitor: '01 Visitor Wayfinding (Snap Door → Route)',
+    tab_lab: '02 Admin · AI Training & Route Editor',
+    sec1_title: 'Capture the Entrance Door in Front of You',
+    sec1_desc: 'Point your camera at the door or upload a photo to identify your current entrance.',
+    empty_cam: 'Start camera or select an entrance photo',
     btn_cam_on: 'Start Camera',
+    btn_snap: '📸 Snap & Find Way',
+    btn_photo: 'Select Photo',
     btn_cam_off: 'Stop Camera',
-    btn_photo: 'Upload Photo',
-    vis_cls_title: 'AI Location Recognition',
-    vis_cls_desc: 'Input an entrance photo to classify your current location.',
-    btn_predict: 'Identify Location',
-    btn_live: 'Live Recognition',
-    vis_map_title: 'Campus Wayfinding Map & Route',
-    vis_map_desc: 'Displays the recommended accessible route from your recognized entrance to your destination.',
-    lbl_curr: 'Current Entrance',
-    lbl_dest: 'Destination'
+    vis_step2_title: 'Where would you like to go? (Destination)',
+    vis_step2_desc: 'Select your destination to see how to get there after entering through the recognized door.'
   },
   vi: {
-    hero_eye: 'MACHINE LEARNING × WAYFINDING DESIGN',
-    hero_title: 'Thấu hiểu không gian, Tìm lối đi.',
-    hero_desc: 'Dự án kiến trúc & AI của học sinh kết hợp phân loại lối vào bằng học máy với bản đồ chỉ đường khuôn viên trường.',
-    tab_lab: '01 Phòng thí nghiệm AI',
-    tab_visitor: '02 Hướng dẫn Khách thăm',
-    sec1_title: 'Nhập hình ảnh lối vào',
-    sec1_desc: 'Chụp ảnh bằng camera hoặc tải ảnh lối vào tòa nhà lên.',
-    empty_cam: 'Vui lòng bật camera hoặc chọn ảnh',
+    hero_eye: 'MACHINE LEARNING × WAYFINDING',
+    hero_title: 'Chụp ảnh lối vào trước mặt để xem đường đi.',
+    hero_desc: 'AI đã huấn luyện sẽ nhận diện lối vào bạn đang đứng và chỉ dẫn lộ trình từng bước trên bản đồ sau khi bạn bước vào cửa.',
+    tab_visitor: '01 Chỉ đường Khách thăm (Chụp cửa → Lộ trình)',
+    tab_lab: '02 Quản trị · Huấn luyện AI & Lộ trình',
+    sec1_title: 'Chụp ảnh lối vào (cửa) trước mặt bạn',
+    sec1_desc: 'Hướng camera vào cửa hoặc chọn ảnh để AI nhận diện vị trí hiện tại của bạn.',
+    empty_cam: 'Bật camera hoặc chọn ảnh lối vào',
     btn_cam_on: 'Bật Camera',
+    btn_snap: '📸 Chụp & Tìm đường',
+    btn_photo: 'Chọn ảnh',
     btn_cam_off: 'Tắt Camera',
-    btn_photo: 'Tải ảnh lên',
-    vis_cls_title: 'Nhận diện vị trí bằng AI',
-    vis_cls_desc: 'Nhập ảnh lối vào để AI dự đoán vị trí hiện tại của bạn.',
-    btn_predict: 'Nhận diện vị trí',
-    btn_live: 'Nhận diện trực tiếp',
-    vis_map_title: 'Bản đồ chỉ đường & Lộ trình',
-    vis_map_desc: 'Hiển thị lộ trình tối ưu từ lối vào hiện tại đến điểm đến của bạn trên bản đồ.',
-    lbl_curr: 'Vị trí lối vào hiện tại',
-    lbl_dest: 'Mục đích / Điểm đến'
+    vis_step2_title: 'Bạn muốn đi đâu? (Chọn điểm đến)',
+    vis_step2_desc: 'Chọn nơi bạn muốn đến để xem hướng dẫn di chuyển sau khi đi qua cửa vừa nhận diện.'
   }
 };
 
@@ -132,7 +120,7 @@ document.querySelectorAll('.lang-switch button').forEach(btn => {
 });
 
 let tf = null, extractor = null, initialization = null, featureSize = 0, model = null, modelMeta = null;
-let target = 5, mode = 'collect', busy = false, stream = null, cameraRequest = 0;
+let target = 3, mode = 'predict', busy = false, stream = null, cameraRequest = 0;
 let photoReady = false, live = false, timer = null;
 
 const say = msg => $('status').textContent = msg;
@@ -152,6 +140,17 @@ function make(tag, props = {}, parent) {
   return el;
 }
 
+/* ==================== DESTINATION BUTTONS ==================== */
+document.querySelectorAll('.dest-chip').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.dest-chip').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedDest = btn.dataset.dest;
+    renderMaps();
+    updateVisitorGuide();
+  };
+});
+
 /* ==================== 1. CLASS CARDS & LABELING ==================== */
 function drawClasses() {
   $('classes').replaceChildren();
@@ -166,7 +165,7 @@ function drawClasses() {
 
     const inp = make('input', { id: `name${c}`, maxlength: 28, value: names[c], 'aria-label': `클래스 ${c + 1} 이름` }, card);
     const record = make('button', { id: `record${c}`, text: '현재 화면/사진 추가' }, card);
-    const upload = make('button', { id: `upload${c}`, class: 'secondary', text: '파일 여러 장 선택 추가' }, card);
+    const upload = make('button', { id: `upload${c}`, class: 'secondary', text: '사진 여러 장 선택 추가' }, card);
     const remove = make('button', { id: `remove${c}`, class: 'text-button', text: '마지막 1장 삭제' }, card);
     const file = make('input', { id: `files${c}`, type: 'file', accept: 'image/*', multiple: '', hidden: '' }, card);
 
@@ -185,7 +184,7 @@ function drawClasses() {
     };
 
     record.onclick = () => runExclusive(async () => {
-      if (!sourceReady()) throw new Error('먼저 카메라를 켜거나 사진을 업로드하세요.');
+      if (!sourceReady()) throw new Error('먼저 카메라를 켜거나 사진을 선택하세요.');
       if (data[c].length >= MAX_SAMPLES) throw new Error('클래스별 최대 100장까지 가능합니다.');
       say(`[${names[c]}] 이미지 특징 추출 중…`);
       const f = await extract(getSource());
@@ -207,7 +206,7 @@ function drawClasses() {
       data[c].pop();
       dataChanged();
       void saveDataset();
-      say(`[${names[c]}] 마지막 데이터를 삭제했습니다.`);
+      say(`[${names[c]}] 마지막 사진을 삭제했습니다.`);
       controls();
     };
   }
@@ -220,7 +219,7 @@ function refreshLabels() {
   $('confirmed').replaceChildren();
   $('editClassSelect').replaceChildren();
 
-  make('option', { value: '', text: '출입구 선택 (AI 인식 시 자동 선택)' }, $('confirmed'));
+  make('option', { value: '', text: '출입구 사진을 찍으면 자동 선택됩니다' }, $('confirmed'));
 
   labels.forEach((name, c) => {
     const row = make('div', { class: 'prob' }, $('probs'));
@@ -269,15 +268,15 @@ function buildBaseCampusSVG(svgEl, interactiveMode) {
   svgEl.append(el('rect', { x: 360, y: 132, width: 30, height: 22, fill: '#dcd6f5', stroke: '#40378c', 'stroke-width': 1.5 }));
 
   Object.entries(mapConfig.destinations).forEach(([key, dest]) => {
-    const isSelected = !interactiveMode && $('destination').value === key;
+    const isSelected = !interactiveMode && selectedDest === key;
     const g = el('g', {});
     g.append(el('circle', {
-      cx: dest.x, cy: dest.y, r: isSelected ? 11 : 7,
+      cx: dest.x, cy: dest.y, r: isSelected ? 12 : 7,
       fill: isSelected ? '#1b7f46' : '#65a882', stroke: '#fff', 'stroke-width': 2
     }));
     const lbl = el('text', {
-      x: dest.x, y: dest.y - 12, 'text-anchor': 'middle',
-      fill: isSelected ? '#125c32' : '#4a6b58', 'font-size': isSelected ? 11.5 : 10, 'font-weight': 800
+      x: dest.x, y: dest.y - 13, 'text-anchor': 'middle',
+      fill: isSelected ? '#125c32' : '#4a6b58', 'font-size': isSelected ? 12 : 10, 'font-weight': 800
     });
     lbl.textContent = dest.name.split(' (')[0];
     g.append(lbl);
@@ -286,13 +285,10 @@ function buildBaseCampusSVG(svgEl, interactiveMode) {
 
   if (!interactiveMode && $('confirmed').value !== '') {
     const idx = Number($('confirmed').value);
-    const destKey = $('destination').value;
     const startPt = mapConfig.entrances[idx];
-    const endPt = mapConfig.destinations[destKey];
+    const endPt = mapConfig.destinations[selectedDest];
     if (startPt && endPt) {
-      const midX = startPt.x;
-      const midY = endPt.y;
-      const d = `M ${startPt.x} ${startPt.y} L ${midX} ${midY} L ${endPt.x} ${endPt.y}`;
+      const d = `M ${startPt.x} ${startPt.y} L ${startPt.x} ${endPt.y} L ${endPt.x} ${endPt.y}`;
       svgEl.append(el('path', { d, class: 'route-line' }));
     }
   }
@@ -303,7 +299,7 @@ function buildBaseCampusSVG(svgEl, interactiveMode) {
                       (interactiveMode && $('editClassSelect').value === String(idx));
     const g = el('g', { class: 'entrance-node' });
     if (isCurrent) {
-      g.append(el('circle', { cx: pt.x, cy: pt.y, r: 19, fill: '#d71936', opacity: '0.2' }));
+      g.append(el('circle', { cx: pt.x, cy: pt.y, r: 20, fill: '#d71936', opacity: '0.22' }));
     }
     g.append(el('circle', {
       cx: pt.x, cy: pt.y, r: isCurrent ? 12 : 9,
@@ -326,6 +322,7 @@ function buildBaseCampusSVG(svgEl, interactiveMode) {
     if (!interactiveMode) {
       g.onclick = () => {
         $('confirmed').value = String(idx);
+        lastConfidence = null;
         renderMaps();
         updateVisitorGuide();
       };
@@ -369,34 +366,55 @@ $('saveRouteBtn').onclick = () => {
   mapConfig.routes[c][d] = lines.length ? lines : ['안내 표지판을 따라 목적지로 이동하세요.'];
   void saveDataset();
   updateVisitorGuide();
-  say(`✅ [${names[c]}] 지도 좌표 및 안내 경로가 저장되었습니다.`);
+  say(`✅ [${names[c]}] 경로 안내 문구 및 지도 위치가 저장되었습니다.`);
 };
 
 function updateVisitorGuide() {
   const cVal = $('confirmed').value;
-  const dVal = $('destination').value;
-  const box = $('guideResult');
-  box.replaceChildren();
+  const badge = $('wfStatusBadge');
+  const confEl = $('wfConfidence');
+  const headEl = $('wfHeadline');
+  const subEl = $('wfSubline');
+  const stepsBox = $('wfStepsContainer');
+  const stepList = $('wfStepList');
 
   if (cVal === '') {
-    make('strong', { text: '출입구 위치를 먼저 인식하거나 지도에서 선택하세요' }, box);
-    make('p', { text: '상단에서 출입구 사진을 촬영·업로드하여 AI 위치 인식을 실행하거나, 위 캠퍼스 지도의 출입구 핀(A~D)을 클릭하면 목적지까지의 동선이 안내됩니다.' }, box);
+    badge.textContent = model ? 'AI 모델 준비 완료 · 출입구 촬영 대기' : '학습된 모델 필요';
+    badge.classList.remove('detected');
+    confEl.textContent = '';
+    headEl.textContent = model
+      ? '앞에 서 있는 출입구(문)를 촬영해 주세요'
+      : '먼저 [02 관리자 · AI 학습] 탭에서 출입구 사진을 학습시켜 주세요';
+    subEl.textContent = model
+      ? '카메라로 문을 찍으면 AI가 어느 출입구인지 판별하고, 그 문으로 들어간 뒤 어디로 가야 하는지 알려드립니다.'
+      : '학습이 완료되거나 모델 파일(wayin-model.json)을 불러오면 출입구 인식 길찾기가 작동합니다.';
+    stepsBox.hidden = true;
     return;
   }
 
   const cIdx = Number(cVal);
   const fromName = activeNames()[cIdx] || names[cIdx];
-  const destObj = mapConfig.destinations[dVal];
-  const steps = mapConfig.routes[cIdx]?.[dVal] || ['학교 안내데스크의 안내를 받으세요.'];
+  const destObj = mapConfig.destinations[selectedDest];
+  const steps = mapConfig.routes[cIdx]?.[selectedDest] || ['안내데스크의 안내를 받으세요.'];
 
-  make('strong', { text: `📍 ${fromName} → ${destObj.name}` }, box);
-  const ol = make('ol', {}, box);
-  steps.forEach(s => make('li', { text: s }, ol));
-  make('span', { class: 'ud-tag', text: `♿ 유니버설 디자인 안내: ${destObj.ud}` }, box);
+  badge.textContent = lastConfidence ? '✅ AI 현재 출입구 인식 완료' : '📍 출입구 위치 선택됨';
+  badge.classList.add('detected');
+  confEl.textContent = lastConfidence ? `AI 일치율 ${percent(lastConfidence)}` : '';
+  headEl.textContent = `현재 위치: [${fromName}] 앞에 서 계십니다.`;
+  subEl.textContent = `이 문으로 들어가셔서 [${destObj.name}]까지 아래 순서대로 이동하세요.`;
+
+  $('wfRouteTitle').textContent = `🚶 ${fromName} → ${destObj.name} 이동 방법`;
+  stepList.replaceChildren();
+  steps.forEach(s => make('li', { text: s }, stepList));
+  $('wfUdTag').textContent = `♿ 유니버설 디자인 동선 안내: ${destObj.ud}`;
+  stepsBox.hidden = false;
 }
 
-$('confirmed').onchange = () => { renderMaps(); updateVisitorGuide(); };
-$('destination').onchange = () => { renderMaps(); updateVisitorGuide(); };
+$('confirmed').onchange = () => {
+  lastConfidence = null;
+  renderMaps();
+  updateVisitorGuide();
+};
 
 /* ==================== 3. TENSORFLOW.JS & MOBILENET ==================== */
 function loadScript(url, globalName) {
@@ -412,7 +430,7 @@ async function initialize() {
   if (extractor && tf) return;
   if (initialization) return initialization;
   initialization = (async () => {
-    say('MobileNet 특징 추출 AI 모델을 불러오는 중…');
+    say('MobileNet 이미지 인식 AI 엔진을 불러오는 중…');
     tf = await loadScript(TF_URL, 'tf');
     try { await tf.setBackend('webgl'); await tf.ready(); } catch { await tf.setBackend('cpu'); await tf.ready(); }
     const mn = await loadScript(MN_URL, 'mobilenet');
@@ -481,7 +499,13 @@ $('photoFile').onchange = () => {
     const img = await readImage(file);
     stopCamera();
     showPhoto(img);
-    say('사진 업로드 완료! 학습 클래스에 추가하거나 방문객 모드에서 위치를 인식하세요.');
+    // If in visitor mode and model is ready, immediately recognize the door and show route!
+    if (mode === 'predict' && model) {
+      await predictImage();
+      say('✅ 출입구 사진이 인식되어 목적지까지 가는 길을 안내합니다.');
+    } else {
+      say('사진이 입력되었습니다.');
+    }
   });
 };
 
@@ -504,7 +528,7 @@ async function addFiles(c, files) {
 }
 
 $('start').onclick = () => runExclusive(async () => {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('이 브라우저에서는 카메라를 지원하지 않습니다. 사진 업로드를 이용하세요.');
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('이 브라우저에서는 카메라를 지원하지 않습니다. 사진 파일 선택을 이용하세요.');
   const token = ++cameraRequest;
   const acquired = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' } } });
   if (token !== cameraRequest) { acquired.getTracks().forEach(t => t.stop()); return; }
@@ -515,8 +539,31 @@ $('start').onclick = () => runExclusive(async () => {
   canvas.hidden = true;
   $('emptyView').hidden = true;
   await video.play();
-  $('cue').textContent = '카메라 ON';
-  say('카메라가 켜졌습니다. 아래 클래스 버튼을 눌러 출입구 장면을 기록하세요.');
+  $('cue').textContent = '카메라 ON · 문을 비춘 뒤 [📸 이 문 찍어서 길찾기]를 누르세요';
+  say('카메라가 켜졌습니다. 눈앞의 출입구를 비춘 뒤 [📸 이 문 찍어서 길찾기] 버튼을 누르세요.');
+});
+
+// One-click "Snap Door & Find Way" button!
+$('captureRecognize').onclick = () => runExclusive(async () => {
+  if (!model) {
+    selectTab('collect');
+    throw new Error('먼저 [02 관리자 · AI 학습] 탭에서 출입구 사진을 학습시켜 주세요.');
+  }
+  if (!sourceReady()) throw new Error('먼저 카메라를 켜거나 사진을 선택하세요.');
+  // If live video is running, freeze the captured frame onto canvas so user sees what was snapped
+  if (stream && !photoReady) {
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    stopCamera();
+    photoReady = true;
+    canvas.hidden = false;
+    $('emptyView').hidden = true;
+    $('cue').textContent = '촬영된 출입구 사진';
+  }
+  selectTab('predict');
+  await predictImage();
+  say('✅ 촬영한 출입구를 인식하여 목적지까지 이동 경로를 표시했습니다!');
 });
 
 function stopCamera() {
@@ -614,7 +661,7 @@ $('train').onclick = () => runExclusive(async () => {
     refreshLabels();
     $('training').textContent = `✅ 학습 완료! (검증 정확도 ${percent(meta.valAccuracy)})`;
     selectTab('predict');
-    say('모델 학습이 완료되어 방문객 동선 안내 탭으로 이동했습니다!');
+    say('✅ 학습 완료! 이제 카메라로 출입구를 찍거나 사진을 선택하면 목적지 경로를 안내합니다.');
   } finally {
     tr.x.dispose(); tr.y.dispose(); va.x.dispose(); va.y.dispose();
     candidate?.dispose();
@@ -627,16 +674,14 @@ async function predictImage() {
   const probs = tf.tidy(() => Array.from(model.predict(tf.tensor2d(f, [1, featureSize])).dataSync()));
   const sorted = probs.map((p, i) => ({ p, i })).sort((a, b) => b.p - a.p);
   const best = sorted[0];
-  const uncertain = best.p < 0.60;
   const label = activeNames()[best.i];
 
   probs.forEach((p, c) => {
     if ($('p' + c)) { $('p' + c).textContent = percent(p); $('m' + c).value = p; }
   });
 
-  $('prediction').textContent = uncertain ? `인식 불확실 (${label} 추정)` : label;
-  $('predictionNote').textContent = `신뢰도 ${percent(best.p)} · 아래 지도에서 동선을 확인하세요.`;
-  $('cameraPrediction').textContent = `${label} (${percent(best.p)})`;
+  lastConfidence = best.p;
+  $('cameraPrediction').textContent = `인식된 출입구: ${label} (${percent(best.p)})`;
   $('cameraPrediction').hidden = false;
 
   $('confirmed').value = String(best.i);
@@ -646,7 +691,7 @@ async function predictImage() {
 
 $('predict').onclick = () => runExclusive(async () => {
   await predictImage();
-  say('AI 위치 인식이 완료되어 지도에 추천 동선을 표시했습니다.');
+  say('✅ 현재 화면의 출입구를 인식하여 목적지 경로를 업데이트했습니다.');
 });
 
 function stopLive() { live = false; clearTimeout(timer); timer = null; controls(); }
@@ -656,15 +701,15 @@ async function liveTick() {
     busy = true; controls();
     try { await predictImage(); } catch (e) { stopLive(); say(e.message); } finally { busy = false; controls(); }
   }
-  if (live) timer = setTimeout(liveTick, 850);
+  if (live) timer = setTimeout(liveTick, 900);
 }
 $('live').onclick = () => {
-  if (live) { stopLive(); say('실시간 인식을 중지했습니다.'); return; }
+  if (live) { stopLive(); say('실시간 자동 인식을 중지했습니다.'); return; }
   if (!stream || !model) return;
   live = true; controls(); liveTick();
 };
 
-/* ==================== 6. INDEXEDDB & LOCALSTORAGE PERSISTENCE ==================== */
+/* ==================== 6. INDEXEDDB & MODEL PERSISTENCE ==================== */
 function openDatasetDB() {
   return new Promise((resolve, reject) => {
     if (!window.indexedDB) return reject(new Error('IndexedDB 미지원'));
@@ -678,7 +723,7 @@ function openDatasetDB() {
 function saveDataset() {
   if (!labDB) return Promise.resolve();
   const snapshot = {
-    version: 2,
+    version: 3,
     names: [...names],
     target,
     mapConfig,
@@ -688,7 +733,7 @@ function saveDataset() {
     const tx = labDB.transaction('lab', 'readwrite');
     tx.objectStore('lab').put(snapshot, 'dataset');
     tx.oncomplete = () => {
-      $('datasetStatus').textContent = `💾 자동 저장 완료 (총 ${total()}장 특징 벡터 및 지도 설정 보관 중)`;
+      $('datasetStatus').textContent = `💾 자동 저장 완료 (총 ${total()}장 특징 벡터 및 경로 설정 보관 중)`;
       resolve();
     };
     tx.onerror = () => reject(tx.error);
@@ -727,7 +772,7 @@ async function restoreDataset() {
 
 function packModel() {
   const weights = tf.tidy(() => model.getWeights().map(t => Array.from(t.dataSync())));
-  return JSON.stringify({ format: 'wayin-v2', extractor: EXTRACTOR, meta: modelMeta, mapConfig, weights });
+  return JSON.stringify({ format: 'wayin-v3', extractor: EXTRACTOR, meta: modelMeta, mapConfig, weights });
 }
 
 async function unpackModel(json, origin) {
@@ -750,7 +795,7 @@ async function unpackModel(json, origin) {
 
 $('saveLocal').onclick = () => runExclusive(async () => {
   localStorage.setItem(LOCAL_KEY, packModel());
-  say('✅ 학습된 AI 모델과 지도 설정을 이 브라우저에 저장했습니다.');
+  say('✅ 학습된 AI 모델과 경로 설정을 이 브라우저에 저장했습니다.');
 });
 $('loadLocal').onclick = () => runExclusive(async () => {
   const raw = localStorage.getItem(LOCAL_KEY);
@@ -761,9 +806,9 @@ $('loadLocal').onclick = () => runExclusive(async () => {
 });
 $('exportModel').onclick = () => runExclusive(async () => {
   const blob = new Blob([packModel()], { type: 'application/json' });
-  const a = make('a', { href: URL.createObjectURL(blob), download: 'wayin-model-map.json' }, document.body);
+  const a = make('a', { href: URL.createObjectURL(blob), download: 'wayin-model.json' }, document.body);
   a.click(); a.remove();
-  say('모델 및 지도 설정 파일(wayin-model-map.json)을 다운로드했습니다.');
+  say('배포용 모델 파일(wayin-model.json)을 저장했습니다. GitHub에 함께 올리면 방문객이 바로 사용할 수 있습니다.');
 });
 $('importModel').onclick = () => $('modelFile').click();
 $('modelFile').onchange = () => {
@@ -774,11 +819,12 @@ $('resetModel').onclick = () => {
   if (!confirm('저장된 모델을 삭제할까요?')) return;
   model?.dispose(); model = null; modelMeta = null;
   localStorage.removeItem(LOCAL_KEY);
+  updateVisitorGuide();
   controls();
   say('모델을 초기화했습니다.');
 };
 $('resetData').onclick = () => {
-  if (!confirm('수집한 모든 학습 데이터를 초기화할까요?')) return;
+  if (!confirm('수집한 모든 학습 사진을 초기화할까요?')) return;
   data.forEach(a => a.length = 0);
   dataChanged();
   void saveDataset();
@@ -795,6 +841,8 @@ function controls() {
   $('start').disabled = busy || !!stream;
   $('stop').disabled = !stream;
   $('photo').disabled = busy;
+  $('captureRecognize').disabled = busy || !sourceReady() || !model;
+
   for (let c = 0; c < CLASSES; c++) {
     $('count' + c).textContent = data[c].length;
     $('goal' + c).textContent = target;
@@ -808,14 +856,14 @@ function controls() {
   $('trainHelp').textContent = `목표: 클래스별 ${target}장 이상 필요 (현재: ${data.map(d => d.length).join(' / ')}장)`;
   $('predict').disabled = busy || !model || !sourceReady() || live;
   $('live').disabled = !live && (busy || !stream || !model);
-  $('live').textContent = live ? '실시간 인식 중지' : '실시간 카메라 인식';
+  $('live').textContent = live ? '실시간 자동 인식 중지' : '실시간 자동 인식';
   $('saveLocal').disabled = busy || !model;
   $('exportModel').disabled = busy || !model;
   $('loadLocal').disabled = busy || !localStorage.getItem(LOCAL_KEY);
   $('resetModel').disabled = busy || (!model && !localStorage.getItem(LOCAL_KEY));
   $('modelInfo').textContent = modelMeta
     ? `활성 모델: ${modelMeta.origin} (검증 정확도 ${percent(modelMeta.valAccuracy)})`
-    : '아직 학습된 모델이 없습니다. [01 머신러닝 학습 실험실]에서 먼저 학습시키세요.';
+    : '아직 학습된 모델이 없습니다.';
 }
 
 function selectTab(next) {
@@ -827,13 +875,14 @@ function selectTab(next) {
     $(k + 'Tab').setAttribute('aria-selected', String(sel));
   });
   renderMaps();
+  updateVisitorGuide();
   controls();
 }
 $('collectTab').onclick = () => selectTab('collect');
 $('predictTab').onclick = () => selectTab('predict');
 
 function changeTarget(n) {
-  target = Math.max(2, Math.min(100, Number(n) || 5));
+  target = Math.max(2, Math.min(100, Number(n) || 3));
   $('target').value = target;
   controls();
   void saveDataset();
@@ -854,10 +903,23 @@ async function boot() {
   try { await restoreDataset(); } catch {}
   refreshLabels();
   renderMaps();
+
+  // 1. Try restoring from browser localStorage first
   const savedModel = localStorage.getItem(LOCAL_KEY);
   if (savedModel) {
-    try { await unpackModel(savedModel, '자동 복원된 모델'); } catch {}
+    try { await unpackModel(savedModel, '브라우저 자동 복원 모델'); } catch {}
+  } else {
+    // 2. Otherwise try loading published wayin-model.json from GitHub repo if present
+    try {
+      const res = await fetch(PUBLISHED_MODEL_URL, { cache: 'no-cache' });
+      if (res.ok) await unpackModel(await res.text(), '학교 배포 모델');
+    } catch {}
   }
-  controls();
+
+  // Start on Visitor Wayfinding tab if a model is already trained, otherwise start on Lab tab!
+  selectTab(model ? 'predict' : 'collect');
+  say(model
+    ? '✅ 학습된 모델이 준비되었습니다! 눈앞의 출입구를 촬영하면 목적지까지 가는 길을 안내합니다.'
+    : '먼저 [02 관리자 · AI 학습] 탭에서 출입구 사진을 등록하고 모델을 학습시켜 주세요.');
 }
 boot();
