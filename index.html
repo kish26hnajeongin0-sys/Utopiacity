@@ -1,83 +1,261 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#081321">
-<title>RADIAL CITY · 방사형 미래도시</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#40378c">
+<title>WAY:IN | 학교 공간 인식 및 웨이파인딩 실험실</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
-  <div class="logo">RADIAL CITY</div>
-  <nav id="nav" aria-label="주요 메뉴">
-    <button data-view="home" class="on"><span aria-hidden="true">⌂</span>홈</button>
-    <button data-view="explore"><span aria-hidden="true">◎</span>탐험</button>
-    <button data-view="lab"><span aria-hidden="true">◈</span>실험</button>
-    <button data-view="info"><span aria-hidden="true">▤</span>정보</button>
-  </nav>
-</header>
-
 <main>
-  <section id="view-home" class="view on">
-    <h1>미래도시를 탐험해요</h1>
-    <p class="lead">방사형 도시를 둘러보고, 시설의 설계 원리를 배우고, 도시 운영의 선택과 결과를 체험합니다. 로그인 없이 바로 시작할 수 있어요.</p>
-    <button class="cta" data-go="explore">3D 도시 입장</button>
-    <div class="card rec">
-      <h2>오늘의 추천 체험</h2>
-      <p>중앙 발전에 문제가 생긴다면 어떤 대응이 도시를 더 튼튼하게 할까요?</p>
-      <button class="ghost" data-go="lab">정전이 발생한다면?</button>
+  <!-- Header -->
+  <header class="brand">
+    <div class="brandmark" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="38" height="38">
+        <path d="M10 40V8h25v32M7 40h31" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M17 37V14l18-6v32z" fill="#fff" opacity=".18"/>
+        <path d="M22 25h19m-6-6 6 6-6 6" fill="none" stroke="#ff6874" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div>
+      <span class="eyebrow">KISH · STUDENT ARCHITECTURE &amp; AI LAB</span>
+      <h1>WAY<span>:</span>IN</h1>
+    </div>
+    <div class="lang-switch" role="group" aria-label="언어 선택">
+      <button type="button" class="active" data-lang="ko">한국어</button>
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="vi">VI</button>
+    </div>
+  </header>
+
+  <!-- Hero Banner -->
+  <section class="intro">
+    <p class="eyebrow" data-i18n="hero_eye">MACHINE LEARNING × WAYFINDING DESIGN</p>
+    <h2 data-i18n="hero_title">공간을 이해하고, 길을 찾다.</h2>
+    <p data-i18n="hero_desc">사진으로 학교 출입구를 분류하는 지도 학습 AI와 캠퍼스 웨이파인딩(Wayfinding) 지도를 연결한 학생 주도 건축·인공지능 프로젝트입니다.</p>
+    <div class="badges">
+      <span class="badge">유니버설 디자인 (Universal Design)</span>
+      <span class="badge">MobileNet 전이 학습</span>
+      <span class="badge">인터랙티브 동선 지도</span>
     </div>
   </section>
 
-  <section id="view-explore" class="view">
-    <div class="explore">
-      <div class="filters" id="filters" role="group" aria-label="시설 필터"></div>
-      <div class="stage">
-        <div id="stage" class="gl" aria-label="방사형 미래도시 3D 모델"></div>
-        <div class="zoom">
-          <button id="zin" aria-label="확대">+</button>
-          <button id="zout" aria-label="축소">−</button>
-          <button id="zhome" aria-label="처음 시점으로">⌂</button>
-          <button id="dn" aria-label="낮·밤 전환" aria-pressed="false">☾</button>
-        </div>
-        <p class="note">ⓘ 개념 배치도를 바탕으로 한 교육용 3D 모델 · 드래그 회전 · 휠/핀치 확대</p>
+  <!-- Main Navigation Tabs -->
+  <div class="tabs" role="tablist">
+    <button id="collectTab" role="tab" aria-selected="true" aria-controls="collectPanel" data-i18n="tab_lab">01 머신러닝 학습 실험실</button>
+    <button id="predictTab" role="tab" aria-selected="false" aria-controls="predictPanel" tabindex="-1" data-i18n="tab_visitor">02 방문객 동선 안내</button>
+  </div>
+
+  <!-- Shared Camera / Image Input Card -->
+  <section class="card" aria-label="이미지 입력">
+    <div class="section-head">
+      <span class="num">01</span>
+      <div>
+        <h2 data-i18n="sec1_title">출입구 이미지 입력</h2>
+        <p data-i18n="sec1_desc">카메라로 촬영하거나 기기에서 출입구 사진을 업로드하세요.</p>
       </div>
-      <aside id="panel" class="panel" aria-live="polite" aria-label="시설 설명">
-        <button id="close" class="x" aria-label="상세 닫기">✕</button>
-        <div id="panel-body"><p class="muted">지도에서 시설을 눌러 설계 원리를 확인해 보세요.</p></div>
-      </aside>
     </div>
+    <div class="view">
+      <video id="video" autoplay muted playsinline hidden></video>
+      <canvas id="overlay" hidden></canvas>
+      <div id="emptyView" class="empty-view">
+        <svg viewBox="0 0 64 64" width="52" height="52"><path d="M8 20v-9h11m26 0h11v9M8 44v9h11m26 0h11v-9M23 48V17h20v31M19 48h28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="37" cy="33" r="2" fill="currentColor"/></svg>
+        <span data-i18n="empty_cam">카메라를 켜거나 사진을 선택해 주세요</span>
+      </div>
+      <div id="cue">카메라 OFF</div>
+      <div id="cameraPrediction" hidden></div>
+    </div>
+    <div class="toolbar">
+      <button id="start" data-i18n="btn_cam_on">카메라 켜기</button>
+      <button id="stop" class="secondary" disabled data-i18n="btn_cam_off">카메라 끄기</button>
+      <button id="photo" class="secondary" data-i18n="btn_photo">사진 업로드</button>
+      <input id="photoFile" type="file" accept="image/*" hidden>
+    </div>
+    <p id="status" class="status" role="status" aria-live="polite">준비 완료: 사진을 입력한 뒤 클래스를 설정하여 AI를 학습시키세요.</p>
   </section>
 
-  <section id="view-lab" class="view">
-    <div class="lab card">
-      <p class="step" id="lab-step"></p>
-      <div id="lab-body"></div>
-    </div>
+  <!-- TAB 1: TRAINING LAB -->
+  <section id="collectPanel" role="tabpanel" aria-labelledby="collectTab">
+    <!-- Class Labeling -->
+    <section class="card">
+      <div class="section-head">
+        <span class="num">02</span>
+        <div>
+          <h2>출입구 클래스 설정 및 지도 학습 라벨링</h2>
+          <p>각 출입구 이름을 정하고 사진을 추가하면 즉시 특징 벡터가 추출·저장됩니다.</p>
+        </div>
+      </div>
+      <p id="datasetStatus" class="dataset-status">저장소 확인 중…</p>
+      <div class="classes" id="classes"></div>
+
+      <div class="goal-row">
+        <label for="target" style="font-weight:700;">클래스별 최소 학습 목표:</label>
+        <input id="target" type="number" min="2" max="100" value="5" inputmode="numeric">
+        <span>장</span>
+        <div class="presets">
+          <button type="button" id="goal3" class="secondary">3장(빠른 테스트)</button>
+          <button type="button" id="goal5" class="secondary">5장</button>
+          <button type="button" id="goal10" class="secondary">10장</button>
+        </div>
+      </div>
+      <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <button type="button" id="resetData" class="danger" style="min-height:36px; font-size:.82rem;">수집 데이터 전체 초기화</button>
+        <span class="note">※ 클래스 이름은 사진을 넣기 전에 먼저 수정하세요.</span>
+      </div>
+    </section>
+
+    <!-- Model Training -->
+    <section class="card">
+      <div class="section-head">
+        <span class="num">03</span>
+        <div>
+          <h2>AI 모델 학습 (Transfer Learning)</h2>
+          <p>MobileNet 시각 특징 추출 + TensorFlow.js 신경망 분류기 학습</p>
+        </div>
+      </div>
+      <div class="pipeline">
+        <span>출입구 사진</span><b>→</b>
+        <span>MobileNet 특징 벡터</span><b>→</b>
+        <span>신경망 지도학습</span><b>→</b>
+        <span>위치 분류 &amp; 지도 연동</span>
+      </div>
+      <p id="trainHelp" class="note" style="font-weight:700; color:var(--purple);"></p>
+      <button id="train" class="wide" disabled>모델 학습 시작하기</button>
+      <progress id="progress" max="50" value="0"></progress>
+      <p id="training" class="note" style="font-weight:700;">학습 데이터 대기 중</p>
+      <div class="metrics">
+        <div><span>학습 정확도 (Train Acc)</span><strong id="trainAcc">—</strong></div>
+        <div><span>검증 정확도 (Val Acc)</span><strong id="valAcc">—</strong></div>
+      </div>
+    </section>
+
+    <!-- Map & Route Configuration (Lab Admin Feature) -->
+    <section class="card">
+      <div class="section-head">
+        <span class="num">04</span>
+        <div>
+          <h2>지도 위치 좌표 및 안내 경로 설정 (커스터마이징)</h2>
+          <p>학습시킨 각 출입구 클래스가 캠퍼스 지도의 어느 위치인지 매핑하고 안내 문구를 편집합니다.</p>
+        </div>
+      </div>
+      <div class="map-editor-row">
+        <div>
+          <label for="editClassSelect" style="font-size:.83rem; font-weight:700;">설정할 출입구 클래스</label>
+          <select id="editClassSelect"></select>
+        </div>
+        <div>
+          <label for="editDestSelect" style="font-size:.83rem; font-weight:700;">방문 목적지</label>
+          <select id="editDestSelect">
+            <option value="office">행정실 / 교무실 문의</option>
+            <option value="meeting">학부모·방문객 상담실</option>
+            <option value="event">강당·체육관 행사 참석</option>
+          </select>
+        </div>
+      </div>
+      <p class="note">아래 지도에서 선택한 출입구의 핀 위치를 클릭하여 옮길 수 있습니다.</p>
+      <div class="map-container">
+        <svg id="labMapSvg" class="campus-svg" viewBox="0 0 600 320"></svg>
+      </div>
+      <label for="editRouteText" style="font-size:.83rem; font-weight:700;">선택한 출입구 → 목적지 상세 안내 문구 (줄바꿈으로 단계 구분)</label>
+      <textarea id="editRouteText" rows="3" placeholder="예: 1. 중앙 현관으로 진입 후 좌측 엘리베이터를 이용하세요.&#10;2. 2층 행정실 안내데스크에서 방문증을 발급받으세요."></textarea>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button type="button" id="saveRouteBtn" class="secondary" style="flex:1;">지도 좌표 및 안내 문구 저장</button>
+      </div>
+    </section>
   </section>
 
-  <section id="view-info" class="view">
-    <h1>정보</h1>
-    <div class="card">
-      <h2>SDG 9</h2>
-      <p>산업, 혁신, 사회기반시설. 튼튼한 기반시설을 만들고 모두가 쓸 수 있는 혁신을 키우는 목표입니다. 이 앱은 방사형 도시 설계를 그 관점에서 보여 줍니다.</p>
-    </div>
-    <div class="card">
-      <h2>도움말</h2>
-      <p>드래그로 이동, 휠 또는 +/− 버튼으로 확대·축소합니다. Tab으로 시설을 고르고 Enter로 열고 Esc로 닫습니다.</p>
-    </div>
-    <div class="card warn">
-      <h2>꼭 읽어 주세요</h2>
-      <p>이 앱의 점수·그래프·결과는 교육용 가정치이며 실제 발전량, 의료 성능, 교통시간을 예측하지 않습니다. 교통 경로는 순환망을 설명하는 개념 경로입니다.</p>
-    </div>
-    <label class="check"><input type="checkbox" id="calm"> 움직임 줄이기</label>
+  <!-- TAB 2: VISITOR WAYFINDING MODE -->
+  <section id="predictPanel" role="tabpanel" aria-labelledby="predictTab" hidden>
+    <!-- AI Classification -->
+    <section class="card">
+      <div class="section-head">
+        <span class="num">02</span>
+        <div>
+          <h2 data-i18n="vis_cls_title">AI 현재 위치 인식</h2>
+          <p data-i18n="vis_cls_desc">출입구 사진을 입력하면 학습된 AI가 현재 위치를 추정합니다.</p>
+        </div>
+      </div>
+      <p id="modelInfo" class="note" style="font-weight:700; color:var(--purple);">아직 학습된 모델이 없습니다.</p>
+      <div class="toolbar">
+        <button id="predict" disabled data-i18n="btn_predict">현재 사진으로 위치 인식</button>
+        <button id="live" class="secondary" disabled data-i18n="btn_live">실시간 카메라 인식</button>
+      </div>
+      <div class="prediction-box">
+        <span class="eyebrow">AI RECOGNITION RESULT</span>
+        <strong id="prediction">인식 대기 중</strong>
+        <span id="predictionNote" class="note">모델을 학습하거나 불러온 뒤 사진을 입력하세요.</span>
+      </div>
+      <div id="probs"></div>
+    </section>
+
+    <!-- Interactive Wayfinding Map & Guide -->
+    <section class="card">
+      <div class="section-head">
+        <span class="num">03</span>
+        <div>
+          <h2 data-i18n="vis_map_title">캠퍼스 웨이파인딩 지도 및 동선 안내</h2>
+          <p data-i18n="vis_map_desc">AI가 인식한 현재 위치(또는 직접 선택한 위치)에서 목적지까지의 최적 동선을 표시합니다.</p>
+        </div>
+      </div>
+
+      <div class="map-editor-row">
+        <div>
+          <label for="confirmed" style="font-size:.85rem; font-weight:700;" data-i18n="lbl_curr">현재 출입구 위치</label>
+          <select id="confirmed"><option value="">출입구 선택 (AI 인식 시 자동 연동)</option></select>
+        </div>
+        <div>
+          <label for="destination" style="font-size:.85rem; font-weight:700;" data-i18n="lbl_dest">방문 목적지</label>
+          <select id="destination">
+            <option value="office">행정실 / 교무실 문의</option>
+            <option value="meeting">학부모·방문객 상담실</option>
+            <option value="event">강당·체육관 행사 참석</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Visual Wayfinding Map -->
+      <div class="map-container">
+        <div class="map-header">
+          <strong style="font-size:.88rem; color:var(--deep);">KISH 캠퍼스 공간 안내도 (Wayfinding Map)</strong>
+          <div class="map-legend">
+            <span><i class="dot" style="background:var(--purple);"></i>출입구</span>
+            <span><i class="dot" style="background:#1b7f46;"></i>목적지</span>
+            <span><i class="dot" style="background:var(--red);"></i>추천 동선</span>
+          </div>
+        </div>
+        <svg id="visitorMapSvg" class="campus-svg" viewBox="0 0 600 320" aria-label="학교 공간 웨이파인딩 지도"></svg>
+        <p class="note" style="margin-top:6px;">※ 지도 위의 출입구 핀을 직접 클릭해도 현재 위치를 변경할 수 있습니다.</p>
+      </div>
+
+      <div id="guideResult" class="guide-result" role="status"></div>
+    </section>
   </section>
+
+  <!-- Model & Map Storage Card -->
+  <section class="card">
+    <div class="section-head">
+      <span class="num">+</span>
+      <div>
+        <h2>모델 및 지도 설정 저장 / 내보내기</h2>
+        <p>학습한 AI 가중치와 지도 좌표를 브라우저에 저장하거나 JSON 파일로 공유합니다.</p>
+      </div>
+    </div>
+    <div class="storage-grid">
+      <button id="saveLocal" class="secondary" disabled>이 브라우저에 모델 저장</button>
+      <button id="loadLocal" class="secondary">저장된 모델 불러오기</button>
+      <button id="exportModel" class="secondary" disabled>모델+지도 파일(.json) 내보내기</button>
+      <button id="importModel" class="secondary">모델+지도 파일 가져오기</button>
+    </div>
+    <input id="modelFile" type="file" accept=".json,application/json" hidden>
+    <button id="resetModel" class="text-button" disabled style="margin-top:6px;">저장된 모델 초기화</button>
+  </section>
+
+  <footer>
+    <strong>WAY:IN · KISH Student Architecture &amp; Machine Learning Project</strong>
+    <p>모든 이미지 특징 추출과 학습은 사용자 브라우저 내에서 안전하게 처리되며 외부 서버로 사진이 전송되지 않습니다.</p>
+  </footer>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="city3d.js"></script>
-<script src="app.js"></script>
-<script src="interior.js"></script>
+<script src="app.js" defer></script>
 </body>
 </html>
